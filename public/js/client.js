@@ -1,5 +1,5 @@
 // Client portal. It only ever asks for /client/... data, which the server limits to the signed-in brand.
-import { html, $, put, api, app, actions, forms, inputs, start, render, toast, tag, figures, ranking, handle, compact, full, dates, date, when, plural, account, download } from './ui.js';
+import { html, $, put, api, app, actions, forms, inputs, start, render, toast, tag, figures, ranking, handle, compact, full, dates, date, when, plural, account, download, urls } from './ui.js';
 import { CLIENT_STATUS } from './const.js';
 
 const row = (c) => html`<tr><td><a href="#campaign-${c.id}">${c.name}</a><span class="soft">${c.objective}</span></td><td data-l="Status">${tag(c.status, CLIENT_STATUS)}</td><td data-l="Dates" class="nowrap">${dates(c.start, c.end)}</td><td data-l="Creators" class="num">${c.waiting ? `${c.waiting} to review` : c.influencers}</td><td data-l="Reach" class="num">${c.totals.posts ? compact(c.totals.reach) : ''}</td><td data-l="Engagement" class="num">${c.totals.posts ? `${c.totals.rate}%` : ''}</td></tr>`;
@@ -47,7 +47,7 @@ actions.csv = () => download(`${current.campaign.name} results.csv`, [['Creator'
 
 export const clientPortal = {
   home: 'home', label: 'Client', pages: { home: { show: home }, campaign: { show: campaign, under: 'home' } },
-  door: { portal: 'client', line: 'Your creators, your call.', about: 'Review the creators proposed for your campaigns and see what each campaign delivered.', title: 'Client portal', help: 'Sign in with the account your agency set up for you.', other: 'Part of the agency team?', href: '/', link: 'Team sign-in' },
-  shell: () => html`<div class="portal"><header class="bar-top"><a class="mark" href="#home">Greenlit</a>${account()}</header><main></main></div>`,
+  door: { portal: 'client', line: 'Your creators, your call.', about: 'Review the creators proposed for your campaigns and see what each campaign delivered.', title: 'Client portal', help: 'Sign in with the account your agency set up for you.', other: 'Part of the agency team?', href: urls.team, link: 'Team sign-in' },
+  shell: () => html`<div class="portal"><header class="bar-top"><a class="mark" href="#home">Influencer Campaign Platform</a>${account()}</header><main></main></div>`,
 };
 if (!globalThis.DEMO) start(clientPortal);

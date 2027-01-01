@@ -152,7 +152,7 @@ test('hosting: the limit follows the real visitor address, and good sign-ins do 
   } finally { own.close(); own.closeAllConnections(); }
 });
 test('hosting: a daily backup opens as a full database and old ones are cleared', () => {
-  const folder = mkdtempSync(join(tmpdir(), 'greenlit-'));
+  const folder = mkdtempSync(join(tmpdir(), 'platform-'));
   try {
     for (let d = 1; d <= 16; d++) backup(store, folder, { day: `2031-01-${String(d).padStart(2, '0')}` });
     const files = readdirSync(folder); assert.equal(files.length, 14); assert.ok(!files.includes('platform-2031-01-02.db'));

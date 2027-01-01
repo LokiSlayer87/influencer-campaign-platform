@@ -39,6 +39,9 @@ export async function api(method, path, body) {
 }
 
 /* ---------- page shell ---------- */
+const origin = globalThis.location?.origin ?? '';
+/** Where each portal lives. The browser-only version puts them elsewhere. */
+export const urls = globalThis.DEMO_URLS ?? { team: `${origin}/`, client: `${origin}/client` };
 export const app = { user: null, config: null };
 export const actions = {}, forms = {}, inputs = {};
 let toastTimer;
@@ -98,7 +101,7 @@ actions.logout = async () => { await api('POST', '/auth/logout'); app.user = nul
 
 export function signIn(message = '') {
   const c = app.config.door;
-  put($('#app'), html`<div class="door ${c.portal}"><div class="say"><span class="mark">Greenlit</span><p class="big">${c.line}</p><p>${c.about}</p></div>
+  put($('#app'), html`<div class="door ${c.portal}"><div class="say"><span class="mark">Influencer Campaign Platform</span><p class="big">${c.line}</p><p>${c.about}</p></div>
     <form data-form="login"><h1>${c.title}</h1><p class="soft">${c.help}</p><label>Email<input id="login-email" name="email" type="email" autocomplete="username" required></label><label>Password<input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
     <p class="err" role="alert">${message}</p><button class="main">Sign in</button><p class="small soft">${c.other} <a href="${c.href}">${c.link}</a></p>${c.extra}</form></div>`);
 }

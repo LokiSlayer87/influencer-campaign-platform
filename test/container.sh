@@ -2,7 +2,7 @@
 # Builds the image and checks what only shows up in the real container: a disk owned by root,
 # running without root, sign-in, and data that survives a replacement container.
 set -eu
-IMAGE=greenlit-test NAME=greenlit-test VOL=greenlit-test PORT=${TEST_PORT:-3999} URL=http://127.0.0.1:${TEST_PORT:-3999}
+IMAGE=campaign-platform-test NAME=campaign-platform-test VOL=campaign-platform-test PORT=${TEST_PORT:-3999} URL=http://127.0.0.1:${TEST_PORT:-3999}
 clean() { docker rm -f "$NAME" >/dev/null 2>&1 || true; docker volume rm "$VOL" >/dev/null 2>&1 || true; }
 trap 'code=$?; [ $code = 0 ] || docker logs "$NAME" 2>&1 | tail -20; clean; exit $code' EXIT
 clean
@@ -16,8 +16,8 @@ start() {
 sign_in() { curl -s -i -H 'Content-Type: application/json' -d "{\"email\":\"boss@example.com\",\"password\":\"$1\",\"portal\":\"team\"}" "$URL/api/auth/login"; }
 start
 [ "$(docker exec "$NAME" sh -c "awk '/^Uid/{print \$2\$3\$4}' /proc/1/status")" = 100010001000 ] || { echo 'Still running as root'; exit 1; }
-RESPONSE=$(sign_in first-password-1); echo "$RESPONSE" | grep -qi 'set-cookie: greenlit_session=.*HttpOnly; SameSite=Strict.*; Secure' || { echo 'Sign-in failed'; exit 1; }
-COOKIE=$(echo "$RESPONSE" | sed -n 's/^[Ss]et-[Cc]ookie: \(greenlit_session=[0-9a-f]*\).*/\1/p')
+RESPONSE=$(sign_in first-password-1); echo "$RESPONSE" | grep -qi 'set-cookie: platform_session=.*HttpOnly; SameSite=Strict.*; Secure' || { echo 'Sign-in failed'; exit 1; }
+COOKIE=$(echo "$RESPONSE" | sed -n 's/^[Ss]et-[Cc]ookie: \(platform_session=[0-9a-f]*\).*/\1/p')
 curl -fs -H "Cookie: $COOKIE" -H 'Content-Type: application/json' -d '{"current":"first-password-1","next":"second-password-2"}' "$URL/api/auth/password" >/dev/null
 docker stop "$NAME" >/dev/null; [ "$(docker inspect -f '{{.State.ExitCode}}' "$NAME")" = 0 ] || { echo 'Did not stop cleanly'; exit 1; }
 docker rm "$NAME" >/dev/null; start

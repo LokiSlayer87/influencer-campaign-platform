@@ -1,50 +1,79 @@
-// The live demo: the real rules and screens, with records kept in the visitor's browser instead of on a server.
-import { createCore, ApiError } from '../shared/core.js';
+// The public app: the real rules and screens, with a small stand-in for the server that keeps
+// its records in the visitor's browser. Both portals share them, even in separate tabs.
+import { root } from './urls.js';
+import { createCore, ApiError, emailOf } from '../shared/core.js';
 import { seed, SAMPLE_LOGINS } from '../shared/seed.js';
-import { html, put, actions, app, closeDialog, setTransport, start, toast } from '../public/js/ui.js';
+import { html, $, actions, app, confirmThen, setTransport, start } from '../public/js/ui.js';
 import { teamPortal } from '../public/js/team.js';
 import { clientPortal } from '../public/js/client.js';
 
-const data = new Map(), coll = (c) => data.get(c) ?? data.set(c, new Map()).get(c), copy = (x) => JSON.parse(JSON.stringify(x));
-const store = { all: (c) => [...coll(c).values()].map(copy), get: (c, id) => { const x = coll(c).get(id); return x && copy(x); }, put: (c, x) => { coll(c).set(x.id, copy(x)); return x; }, del: (c, id) => { coll(c).delete(id); },
-  tx(fn) { const before = [...data].map(([k, m]) => [k, new Map(m)]); try { return fn(); } catch (e) { data.clear(); before.forEach(([k, m]) => data.set(k, m)); throw e; } } };
-const newId = () => Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join(''), hashPassword = async (p) => p;
-const core = createCore(store, { newId, hashPassword, newPassword: () => `demo-${newId().slice(0, 8)}` });
-let me = null;
+const KEY = 'campaign-platform-1', WHO = 'campaign-platform-user', copy = (x) => JSON.parse(JSON.stringify(x));
+const keep = (box, key, value) => { try { value == null ? box().removeItem(key) : box().setItem(key, value); } catch { /* Private windows may refuse. Records then last until the page closes. */ } };
+const read = (box, key) => { try { return box().getItem(key); } catch { return null; } };
+const local = () => localStorage, session = () => sessionStorage;
+
+/* ---------- records ---------- */
+let data = new Map(), saved = null, me = read(session, WHO);
+const coll = (c) => data.get(c) ?? data.set(c, new Map()).get(c);
+const load = () => { const raw = read(local, KEY); if (raw && raw !== saved) { data = new Map(Object.entries(JSON.parse(raw)).map(([k, rows]) => [k, new Map(rows.map((r) => [r.id, r]))])); saved = raw; } };
+const save = () => { saved = JSON.stringify(Object.fromEntries([...data].map(([k, m]) => [k, [...m.values()]]))); keep(local, KEY, saved); };
+const store = {
+  all: (c) => [...coll(c).values()].map(copy), get: (c, id) => { const x = coll(c).get(id); return x && copy(x); },
+  put: (c, x) => { coll(c).set(x.id, copy(x)); return x; }, del: (c, id) => { coll(c).delete(id); },
+  tx(fn) { load(); const before = [...data].map(([k, m]) => [k, new Map(m)]); try { return fn(); } catch (e) { data = new Map(before); throw e; } },
+};
+
+/* ---------- sign-in ---------- */
+const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join(''), random = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+async function derive(password, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256)));
+}
+const hashPassword = async (password) => { const salt = random(16); return `${salt}:${await derive(password, salt)}`; };
+const matches = async (password, id) => { const [salt, hash] = store.get('secrets', id).hash.split(':'); return (await derive(String(password ?? ''), salt)) === hash; };
+const newId = () => random(8), core = createCore(store, { newId, hashPassword, newPassword: () => `${random(2)}-${random(2)}-${random(2)}` });
+
 async function answer(method, path, body = {}) {
-  const url = new URL(path, 'http://demo'), user = me && store.get('users', me);
+  load();
+  const url = new URL(path, 'http://app'), user = me && store.get('users', me);
   if (url.pathname === '/auth/login') {
-    const u = store.all('users').find((x) => x.email === String(body.email).trim().toLowerCase());
-    if (!u || !u.active || store.get('secrets', u.id).hash !== body.password) throw new ApiError(401, 'The email or password is not right.');
+    const email = emailOf(body.email), u = store.all('users').find((x) => x.email === email);
+    if (!u?.active || !(await matches(body.password, u.id))) throw new ApiError(401, 'The email or password is not right.');
     if ((u.role === 'client') !== (body.portal === 'client')) throw new ApiError(403, u.role === 'client' ? 'This is the team sign-in. Please use the client portal.' : 'This is the client portal. Please use the team sign-in.');
-    me = u.id; store.put('users', { ...u, lastLogin: new Date().toISOString() }); return core.userOut(u);
+    me = u.id; keep(session, WHO, me); store.put('users', { ...u, lastLogin: new Date().toISOString() });
+    return core.userOut(u);
   }
-  if (url.pathname === '/auth/logout') { me = null; return { ok: true }; }
+  if (url.pathname === '/auth/logout') { me = null; keep(session, WHO, null); return { ok: true }; }
   if (!user?.active) throw new ApiError(401, 'Please sign in.');
   if (url.pathname === '/auth/me') return core.userOut(user);
-  if (url.pathname === '/auth/password') { if (store.get('secrets', me).hash !== body.current) throw new ApiError(400, 'Your current password is not right.'); store.put('secrets', { id: me, hash: body.next }); store.put('users', { ...user, mustChange: false }); return { ok: true }; }
+  if (url.pathname === '/auth/password') {
+    if (!(await matches(body.current, me))) throw new ApiError(400, 'Your current password is not right.');
+    if (String(body.next).length < 10) throw new ApiError(400, 'Use at least 10 characters.');
+    const hash = await hashPassword(body.next);
+    load(); store.put('secrets', { id: me, hash }); store.put('users', { ...store.get('users', me), mustChange: false });
+    return { ok: true };
+  }
+  if (user.mustChange) throw new ApiError(403, 'Choose your own password first.');
   return core.handle(user, method, url.pathname, { body, query: Object.fromEntries(url.searchParams) });
 }
-setTransport(async (method, path, body) => { try { return { status: 200, data: copy(await answer(method, path, body)) }; } catch (e) { if (!(e instanceof ApiError)) throw e; return { status: e.status, data: { error: e.message, ...e.extra } }; } });
+setTransport(async (method, path, body) => {
+  try { const out = copy(await answer(method, path, body)); if (method !== 'GET') save(); return { status: 200, data: out }; } catch (e) { if (!(e instanceof ApiError)) throw e; return { status: e.status, data: { error: e.message, ...e.extra } }; }
+});
 
-actions.link = () => toast('Use the bar at the top to open the client’s view.');
+/* ---------- front door ---------- */
+const clientSide = document.body.dataset.portal === 'client', portal = clientSide ? clientPortal : teamPortal;
+const fill = (key) => { const l = SAMPLE_LOGINS.find((x) => x.key === key); if (l && $('#login-email')) { $('#login-email').value = l.email; $('#login-password').value = l.password; } };
+portal.door.extra = html`<div class="note" style="display:grid;gap:10px"><span>Sample accounts. Pick one to fill in its details, then sign in.</span><div class="acts">${SAMPLE_LOGINS.filter((l) => (l.role === 'client') === clientSide).map((l) => html`<button type="button" data-act="fill" data-key="${l.key}">${l.what.replace('Client: ', '')}</button>`)}</div>
+  <small class="soft">Everything here is invented, and your changes stay in this browser. <a href="${root}">About this project</a></small><button type="button" class="plain small" style="justify-self:start;padding:0;min-height:32px" data-act="reset-data">Start again with fresh sample data</button></div>`;
+actions.fill = ({ key }) => { fill(key); $('form button.main').focus(); };
+actions['reset-data'] = () => confirmThen('Start again?', 'Everything you changed in this browser is replaced with fresh sample data.', 'Start again', async () => { keep(local, KEY, null); keep(session, WHO, null); location.reload(); });
 
-/* The bar above the app: see the same data as each kind of user. */
-const strip = document.createElement('div');
-strip.className = 'strip';
-document.body.prepend(strip);
-const as = (key) => SAMPLE_LOGINS.find((l) => l.key === key);
-async function enter(key) {
-  const login = as(key) ?? SAMPLE_LOGINS[0], portal = login.role === 'client' ? clientPortal : teamPortal;
-  closeDialog(); app.user = null; me = store.all('users').find((u) => u.email === login.email).id;
-  if (location.hash) location.hash = '';
-  put(strip, html`<a href="../">Greenlit demo</a><span class="tip">Invented data. Changes carry across views and reset on reload.</span><div role="group" aria-label="View as">${SAMPLE_LOGINS.map((l) => html`<button data-act="view" data-key="${l.key}" aria-pressed="${String(l === login)}">${l.what}</button>`)}</div>`);
-  scrollTo(0, 0);
-  await start(portal);
-}
-actions.view = ({ key }) => enter(key);
-const extra = (client) => html`<div class="note" style="display:grid;gap:8px"><span>This is a demo. Enter as:</span>${SAMPLE_LOGINS.filter((l) => (l.role === 'client') === client).map((l) => html`<button type="button" data-act="view" data-key="${l.key}">${l.what}</button>`)}</div>`;
-Object.assign(teamPortal.door, { extra: extra(false), href: '#door-client' }); Object.assign(clientPortal.door, { extra: extra(true), href: '#door-team' });
-document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#door-"]'); if (a) { e.preventDefault(); start(a.hash === '#door-client' ? clientPortal : teamPortal); } });
-await seed(store, { newId, hashPassword });
-await enter(new URLSearchParams(location.search).get('as'));
+load();
+if (!coll('users').size) { await seed(store, { newId, hashPassword }); save(); }
+const wanted = new URLSearchParams(location.search).get('as');
+if (wanted) { me = null; keep(session, WHO, null); }
+await start(portal);
+if (wanted) { fill(wanted); history.replaceState(null, '', location.pathname + location.hash); }
+// Another tab may have changed a shared record: show the latest when coming back to this one.
+addEventListener('storage', (e) => { if (e.key === KEY && app.user && !$('dialog[open]') && !$('form[data-form=review]')) actions.retry(); });
+navigator.serviceWorker?.register(`${root}sw.js`).catch(() => {});

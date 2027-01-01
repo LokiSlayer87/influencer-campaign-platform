@@ -266,7 +266,7 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
   on('GET', '/campaigns/:id', team, (u, b, q, id) => campaignDetail(id));
   on('POST', '/campaigns', edit, (u, b) => {
     const data = readCampaign(b), last = Math.max(0, ...store.all('campaigns').map((c) => Number(c.code.slice(3)) || 0));
-    const c = store.put('campaigns', { id: newId(), code: `GL-${String(last + 1).padStart(4, '0')}`, ...data, status: 'draft', ownerId: u.id, owner: u.name, createdAt: stamp(), updatedAt: stamp(), rounds: [] });
+    const c = store.put('campaigns', { id: newId(), code: `IC-${String(last + 1).padStart(4, '0')}`, ...data, status: 'draft', ownerId: u.id, owner: u.name, createdAt: stamp(), updatedAt: stamp(), rounds: [] });
     log(c.id, u, 'Campaign created');
     return c;
   });

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greenlit: influencer campaigns, approved faster</title>
-<meta name="description" content="Greenlit takes an influencer campaign from shortlist to client approval to results in one place. Try the live demo, no sign-up needed.">
-<meta property="og:title" content="Greenlit"><meta property="og:description" content="Influencer campaigns from shortlist to client approval to results, in one place.">
-<meta property="og:type" content="website"><meta property="og:url" content="https://lokislayer87.github.io/greenlit/"><meta property="og:image" content="https://lokislayer87.github.io/greenlit/img/overview.jpg">
+<title>Influencer Campaign Platform</title>
+<meta name="description" content="Take an influencer campaign from shortlist to client approval to results in one place. Open the full app with a sample account.">
+<meta property="og:title" content="Influencer Campaign Platform"><meta property="og:description" content="Influencer campaigns from shortlist to client approval to results, in one place.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://lokislayer87.github.io/influencer-campaign-platform/"><meta property="og:image" content="https://lokislayer87.github.io/influencer-campaign-platform/img/overview.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon.svg">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icons/192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#000000">
 <style>
 @font-face{font-family:Display;src:url(fonts/serif.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Geist;src:url(fonts/geist.woff2) format('woff2');font-weight:100 900;font-display:swap}
@@ -18,8 +18,8 @@ h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}a{color:inherit
 h1,h2,.mark,.roles h3,.path b{font-family:Display,Georgia,serif;font-weight:400;letter-spacing:-.02em;text-wrap:balance}
 h1{font-size:clamp(50px,8.4vw,124px);line-height:.92}h2{font-size:clamp(36px,4.6vw,60px);line-height:1}h3{font-size:18px}
 .in{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}.go{background:var(--go)}.dark{background:#000;color:#fff}
-nav{display:flex;justify-content:space-between;align-items:center;padding-block:20px;gap:16px}.mark{font-size:30px;text-decoration:none;line-height:1}nav span{display:flex;gap:22px}
-.btn{display:inline-flex;align-items:center;min-height:50px;padding:10px 22px;border-radius:10px;border:1px solid #000;font-weight:500;text-decoration:none}.btn.main{background:#000;color:#fff}.btn:hover{text-decoration:underline}
+nav{display:flex;justify-content:space-between;align-items:center;padding-block:20px;gap:16px}.mark{font-size:30px;text-decoration:none;line-height:1}nav span{display:flex;flex-wrap:wrap;gap:4px 22px;justify-content:end}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:10px 22px;border-radius:10px;border:1px solid #000;font-weight:500;text-decoration:none}.btn.main{background:#000;color:#fff}button.btn{font:inherit;font-weight:500;background:none;cursor:pointer}[hidden]{display:none!important}.btn:hover{text-decoration:underline}
 :focus-visible{outline:3px solid #0064fc;outline-offset:3px}
 .hero{display:grid;gap:26px;padding-block:clamp(28px,5vw,64px) 0}.hero p{max-width:56ch;font-size:clamp(18px,1.7vw,22px);line-height:1.45}.acts{display:flex;flex-wrap:wrap;gap:12px}
 .shot{border:1px solid #000;border-radius:14px;overflow:hidden;background:#fff}.hero .shot{border-radius:14px 14px 0 0;border-bottom:0;margin-top:18px;aspect-ratio:1360/720}
@@ -33,25 +33,34 @@ footer{padding-block:36px;font-size:15px}footer .in{display:flex;flex-wrap:wrap;
 </style>
 </head>
 <body>
-<header class="go"><div class="in"><nav><a class="mark" href="./">Greenlit</a><span><a href="demo/">Live demo</a><a href="https://github.com/LokiSlayer87/greenlit">Code</a></span></nav>
-<div class="hero"><h1>From shortlist to green light.</h1><p>Greenlit is one workspace for influencer agencies. Pick creators who are free, get the client’s approval, and show what the campaign delivered.</p>
-<div class="acts"><a class="btn main" href="demo/">Try the live demo</a><a class="btn" href="https://github.com/LokiSlayer87/greenlit">See the code</a></div>
+<header class="go"><div class="in"><nav><a class="mark" href="./">Influencer Campaign Platform</a><span><a href="app/">Team sign-in</a><a href="app/client/">Client sign-in</a><a href="https://github.com/LokiSlayer87/influencer-campaign-platform">Code</a></span></nav>
+<div class="hero"><h1>From shortlist to green light.</h1><p>One platform for influencer agencies and their clients. Pick creators who are free, get the client’s approval, and show what the campaign delivered.</p>
+<div class="acts"><a class="btn main" href="app/">Open the app</a><button class="btn" id="install" hidden>Install it</button><a class="btn" href="https://github.com/LokiSlayer87/influencer-campaign-platform">See the code</a></div>
 <figure class="shot"><img src="img/overview.jpg" width="2720" height="1720" alt="The agency overview: campaigns on a board from setup, to with client, to approved, to live"></figure></div></div></header>
 
-<section class="dark"><div class="in"><h2>See it from every side</h2>
-<ul class="roles"><li><div><h3>The agency</h3><p>Set up campaigns, build creator lists, log results and manage who has access.</p></div><a class="btn" href="demo/?as=admin">Enter as admin</a></li>
-<li><div><h3>The colleague</h3><p>Check where every campaign stands without being able to change a thing.</p></div><a class="btn" href="demo/?as=viewer">Enter as read only</a></li>
-<li><div><h3>The client</h3><p>Approve or decline the creators sent to them, and look back at past campaigns.</p></div><a class="btn" href="demo/?as=client">Enter as a client</a></li></ul></div></section>
+<section class="dark"><div class="in"><h2>Sign in from every side</h2>
+<ul class="roles"><li><div><h3>The agency</h3><p>Set up campaigns, build creator lists, log results and manage who has access.</p></div><a class="btn" href="app/?as=admin">Sign in as admin</a></li>
+<li><div><h3>The colleague</h3><p>Check where every campaign stands without being able to change a thing.</p></div><a class="btn" href="app/?as=viewer">Sign in as read only</a></li>
+<li><div><h3>The client</h3><p>Approve or decline the creators sent to them, and look back at past campaigns.</p></div><a class="btn" href="app/client/?as=client">Sign in as a client</a></li></ul></div></section>
 
 <section><div class="in"><h2>One path for every campaign</h2><ol class="path"><li><b>Set up</b>Brief, dates, budget and deliverables in one form.</li><li><b>Shortlist</b>Pick from a shared database that shows who is free.</li><li class="wait"><b>Client review</b>The client decides on each creator. The list locks while they do.</li><li><b>Live</b>Log each post as it goes out. The client sees it straight away.</li><li><b>Results</b>Reach, engagement and clicks by creator, kept for next time.</li></ol></div></section>
 
-<section class="go"><div class="in pair"><figure class="shot"><img src="img/review.jpg" width="2720" height="1720" loading="lazy" alt="The client portal: creator cards, each with approve and decline buttons"></figure><div><h2>Clients see their list, never your database</h2><p>Each client signs in to a separate portal. Fees, budgets, contact details and internal notes never leave the server, and neither does any other client’s work.</p></div></div></section>
+<section class="go"><div class="in pair"><figure class="shot"><img src="img/review.jpg" width="2720" height="1720" loading="lazy" alt="The client portal: creator cards, each with approve and decline buttons"></figure><div><h2>Clients see their list, never your database</h2><p>Each client signs in to a separate portal. They never see fees, budgets, contact details, internal notes or any other client’s work.</p></div></div></section>
 
 <section><div class="in pair flip"><figure class="shot"><img src="img/bookings.jpg" width="2720" height="1720" loading="lazy" alt="The bookings calendar: one row per creator with their campaigns across six weeks"></figure><div><h2>No creator promised twice</h2><p>A creator is held from the moment they join a list. Overlapping bookings are refused, even when two people click at the same second.</p></div></div></section>
 
-<section class="dark"><div class="in"><h2>Under the hood</h2><ul class="facts" style="--l:#fff"><li style="border-color:#fff"><h3>Four access levels</h3>Admin, editor, read only and client, checked by the server on every request.</li><li style="border-color:#fff"><h3>One set of rules</h3>The demo runs the same rules file as the server version, in your browser.</li><li style="border-color:#fff"><h3>Duplicates caught by handle</h3>“@Name”, “name” and a pasted profile link all count as the same creator.</li><li style="border-color:#fff"><h3>No runtime dependencies</h3>Node, SQLite and plain JavaScript, with automated tests for access, bookings and approvals.</li></ul>
-<div class="acts"><a class="btn" style="background:var(--go);color:#000" href="demo/">Try the live demo</a></div></div></section>
+<section class="dark"><div class="in"><h2>Under the hood</h2><ul class="facts" style="--l:#fff"><li style="border-color:#fff"><h3>Four access levels</h3>Admin, editor, read only and client, checked by the server on every request.</li><li style="border-color:#fff"><h3>One set of rules</h3>This public app runs in your browser on the same rules as the server version.</li><li style="border-color:#fff"><h3>Duplicates caught by handle</h3>“@Name”, “name” and a pasted profile link all count as the same creator.</li><li style="border-color:#fff"><h3>No runtime dependencies</h3>Node, SQLite and plain JavaScript, with automated tests for access, bookings and approvals.</li></ul>
+<div class="acts"><a class="btn" style="background:var(--go);color:#000" href="app/">Open the app</a></div></div></section>
+
+<section><div class="in pair"><figure class="shot"><img src="img/door.jpg" width="2720" height="1720" loading="lazy" alt="The team sign-in page with sample accounts to choose from"></figure><div><h2>Keep it on your phone or computer</h2><p>In Chrome or Edge, open the app and choose Install from the address bar or menu. On an iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.</p><p>It opens in its own window, works offline and remembers what you change.</p></div></div></section>
 
 <footer><div class="in"><span>A portfolio project by <a href="https://github.com/LokiSlayer87">LokiSlayer87</a></span><span>All people, brands and numbers shown are invented.</span></div></footer>
+<script>
+let ask; const button = document.querySelector('#install');
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; button.hidden = false; });
+button.addEventListener('click', () => { ask.prompt(); button.hidden = true; });
+addEventListener('appinstalled', () => { button.hidden = true; });
+navigator.serviceWorker?.register('sw.js').catch(() => {});
+</script>
 </body>
 </html>

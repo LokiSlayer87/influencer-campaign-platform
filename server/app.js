@@ -23,11 +23,11 @@ async function readBody(req) {
 export function createApp(store, { secure = false, ipHeader = '' } = {}) {
   const auth = createAuth(store);
   const core = createCore(store, { newId, hashPassword, newPassword, onPasswordReset: auth.revokeAll });
-  const cookie = (token, age) => `greenlit_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${secure ? '; Secure' : ''}`;
+  const cookie = (token, age) => `platform_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${secure ? '; Secure' : ''}`;
 
   async function api(req, res, url) {
     const path = url.pathname.slice(4), method = req.method;
-    const token = /(?:^|;\s*)greenlit_session=([0-9a-f]{64})/.exec(req.headers.cookie ?? '')?.[1];
+    const token = /(?:^|;\s*)platform_session=([0-9a-f]{64})/.exec(req.headers.cookie ?? '')?.[1];
     // Only a header the host's own proxy writes can be believed. In a list, that is the last entry.
     const ip = (ipHeader && String(req.headers[ipHeader] ?? '').split(',').pop().trim()) || req.socket.remoteAddress;
     if (method !== 'GET' && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) throw new ApiError(403, 'Request refused.');

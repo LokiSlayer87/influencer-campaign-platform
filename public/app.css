@@ -24,7 +24,7 @@ fieldset{border:0;margin:0;padding:0}legend{font-weight:500;font-size:14px;paddi
 /* shell */
 .shell{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:100%}
 .rail{background:#000;color:#fff;padding:24px 14px;display:flex;flex-direction:column;gap:28px;position:sticky;top:0;height:100vh}
-.mark{font-size:25px;line-height:1;text-decoration:none;padding:0 10px;white-space:nowrap}
+.mark{font-size:25px;line-height:1;text-decoration:none;padding:0 10px;text-wrap:balance}
 .rail nav{display:grid;gap:2px}.rail nav a{padding:9px 10px;border-radius:7px;text-decoration:none;color:#b9bdc1;white-space:nowrap}.rail nav a:hover{color:#fff}.rail nav a[aria-current]{background:var(--hot);color:#000;font-weight:500}
 .who{margin-top:auto;padding:0 10px;display:grid;gap:2px;font-size:13px;color:#b9bdc1}.who b{color:#fff;font-weight:500;font-size:15px}.who div{display:flex;gap:14px;margin-top:8px}
 .who button{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:6px 0}.who button:focus-visible{outline:3px solid var(--hot)}

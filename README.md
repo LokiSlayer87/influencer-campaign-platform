@@ -1,22 +1,24 @@
-# Greenlit
+# Influencer Campaign Platform
 
 **Influencer campaigns, from shortlist to client approval to results.**
 
-[Website](https://lokislayer87.github.io/greenlit/) · [Live demo](https://lokislayer87.github.io/greenlit/demo/) (no sign-up)
+[Website](https://lokislayer87.github.io/influencer-campaign-platform/) · [Team app](https://lokislayer87.github.io/influencer-campaign-platform/app/) · [Client portal](https://lokislayer87.github.io/influencer-campaign-platform/app/client/)
 
 ![The agency overview](site/img/overview.jpg)
 
-Agencies often run campaigns across spreadsheets, PDFs and chat. Creators get double-booked, approvals stall, and clients wait for results. Greenlit puts the whole campaign in one place, with a separate portal for clients.
+Agencies often run campaigns across spreadsheets, PDFs and chat. Creators get double-booked, approvals stall, and clients wait for results. This platform puts the whole campaign in one place, with a separate portal for clients.
 
-## Try it from each side
+## Use the app
 
-| Open the demo as | What to look at |
+Open it in a browser, or install it from the browser menu to use it like any other app, offline too. Sample accounts are on the sign-in pages:
+
+| Sign in as | What to look at |
 |---|---|
-| [Admin](https://lokislayer87.github.io/greenlit/demo/?as=admin) | The campaign board, adding creators, managing access |
-| [Read only](https://lokislayer87.github.io/greenlit/demo/?as=viewer) | The same workspace with nothing to change |
-| [Client](https://lokislayer87.github.io/greenlit/demo/?as=client) | Approving a creator list, past campaign results |
+| [Admin](https://lokislayer87.github.io/influencer-campaign-platform/app/?as=admin) | The campaign board, adding creators, managing access |
+| [Read only](https://lokislayer87.github.io/influencer-campaign-platform/app/?as=viewer) | The same workspace with nothing to change |
+| [Client](https://lokislayer87.github.io/influencer-campaign-platform/app/client/?as=client) | Approving a creator list, past campaign results |
 
-Changes carry across views, so you can decline a creator as the client and then see it as the agency. Everything resets on reload, and all people, brands and numbers are invented.
+Changes are kept in your browser and shared between both portals: decline a creator as the client, then sign in as the agency to see it. Nobody else sees them. All people, brands and numbers are invented.
 
 ## What it does
 
@@ -34,9 +36,9 @@ Changes carry across views, so you can decline a creator as the client and then 
 - `shared/core.js`: every business rule, independent of where it runs
 - `server/`: HTTP, sign-in and SQLite storage, using only what comes with Node
 - `public/`: both portals in plain JavaScript
-- `demo/` and `site/`: the live demo and landing page, published to GitHub Pages
+- `demo/` and `site/`: the public app and landing page, published to GitHub Pages
 
-The demo runs the same rules and screens as the server version, but keeps its records in your browser. The access limits are only truly enforced in the server version, where clients' data is filtered before it is sent.
+The public app runs the same rules and screens as the server version, but keeps its records in your browser. The access limits are only truly enforced in the server version, where clients' data is filtered before it is sent.
 
 The tests cover access for every role, what clients can receive, double bookings made at the same moment, and sign-in limits.
 

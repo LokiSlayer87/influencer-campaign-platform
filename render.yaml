@@ -1,7 +1,7 @@
 # Render Blueprint. See "Run the full version" in README.md.
 services:
   - type: web
-    name: greenlit
+    name: influencer-campaign-platform
     runtime: docker
     plan: 0.5c-512mb
     region: singapore

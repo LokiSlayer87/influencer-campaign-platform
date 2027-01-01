@@ -7,7 +7,7 @@ import { html, $, actions, app, confirmThen, setTransport, start } from '../publ
 import { teamPortal } from '../public/js/team.js';
 import { clientPortal } from '../public/js/client.js';
 
-const KEY = 'campaign-platform-2', WHO = 'campaign-platform-user', copy = (x) => JSON.parse(JSON.stringify(x));
+const KEY = 'campaign-platform-3', SEEDED = 'campaign-platform-day', TOUCHED = 'campaign-platform-touched', WHO = 'campaign-platform-user', copy = (x) => JSON.parse(JSON.stringify(x));
 const keep = (box, key, value) => { try { value == null ? box().removeItem(key) : box().setItem(key, value); } catch { /* Private windows may refuse. Records then last until the page closes. */ } };
 const read = (box, key) => { try { return box().getItem(key); } catch { return null; } };
 const local = () => localStorage, session = () => sessionStorage;
@@ -57,19 +57,22 @@ async function answer(method, path, body = {}) {
   return core.handle(user, method, url.pathname, { body, query: Object.fromEntries(url.searchParams) });
 }
 setTransport(async (method, path, body) => {
-  try { const out = copy(await answer(method, path, body)); if (method !== 'GET') save(); return { status: 200, data: out }; } catch (e) { if (!(e instanceof ApiError)) throw e; return { status: e.status, data: { error: e.message, ...e.extra } }; }
+  try { const out = copy(await answer(method, path, body)); if (method !== 'GET') { save(); if (!path.startsWith('/auth/')) keep(local, TOUCHED, '1'); } return { status: 200, data: out }; } catch (e) { if (!(e instanceof ApiError)) throw e; return { status: e.status, data: { error: e.message, ...e.extra } }; }
 });
 
 /* ---------- front door ---------- */
 const clientSide = document.body.dataset.portal === 'client', portal = clientSide ? clientPortal : teamPortal;
 const fill = (key) => { const l = SAMPLE_LOGINS.find((x) => x.key === key); if (l && $('#login-email')) { $('#login-email').value = l.email; $('#login-password').value = l.password; } };
-portal.door.extra = html`<div class="note" style="display:grid;gap:10px"><span>Sample accounts. Pick one to fill in its details, then sign in.</span><div style="display:grid;gap:8px">${SAMPLE_LOGINS.filter((l) => (l.role === 'client') === clientSide).map((l) => html`<button type="button" data-act="fill" data-key="${l.key}" class="sample"><b>${l.title} (${l.access})</b><small>${l.brand ?? l.name}</small></button>`)}</div>
+portal.door.extra = html`<div class="note" style="display:grid;gap:10px"><span>Pick a sample account, then sign in.</span><div style="display:grid;gap:8px">${SAMPLE_LOGINS.filter((l) => (l.role === 'client') === clientSide).map((l) => html`<button type="button" data-act="fill" data-key="${l.key}" class="sample"><b>${l.title} (${l.access})</b><small>${l.brand ?? l.name}</small></button>`)}</div>
   <small class="soft">Everything here is invented, and your changes stay in this browser. <a href="${root}">About this project</a></small><button type="button" class="plain small" style="justify-self:start;padding:0;min-height:32px" data-act="reset-data">Start again with fresh sample data</button></div>`;
 actions.fill = ({ key }) => { fill(key); $('form button.main').focus(); };
-actions['reset-data'] = () => confirmThen('Start again?', 'Everything you changed in this browser is replaced with fresh sample data.', 'Start again', async () => { keep(local, KEY, null); keep(session, WHO, null); location.reload(); });
+actions['reset-data'] = () => confirmThen('Start again?', 'Everything you changed in this browser is replaced with fresh sample data.', 'Start again', async () => { for (const k of [KEY, TOUCHED]) keep(local, k, null); keep(session, WHO, null); location.reload(); });
 
-load(); keep(local, 'campaign-platform-1', null); // records from before job titles and requests
-if (!coll('users').size) { await seed(store, { newId, hashPassword }); save(); }
+for (const old of ['campaign-platform-1', 'campaign-platform-2']) keep(local, old, null); // earlier sample data
+load();
+// Sample dates count from today, so data nobody has changed is made afresh each day.
+const day = new Date().toDateString();
+if (!coll('users').size || (!read(local, TOUCHED) && read(local, SEEDED) !== day)) { data = new Map(); await seed(store, { newId, hashPassword }); save(); keep(local, SEEDED, day); keep(local, TOUCHED, null); }
 const wanted = new URLSearchParams(location.search).get('as');
 if (wanted) { me = null; keep(session, WHO, null); }
 await start(portal);

@@ -87,8 +87,8 @@ export async function seed(store, { newId, hashPassword, today = new Date() }) {
     clock = at(from);
     await call(team, 'POST', `/campaigns/${c.id}/start`);
     for (const p of pending) for (const format of ['Reel', 'Story']) {
-      const posted = from + 3 + Math.floor(rand() * (to - from - 4));
-      if (posted > -1) continue;
+      const posted = from + 2 + Math.floor(rand() * (Math.min(to, 0) - from - 3));
+      if (state === 'live' && format === 'Reel' && rand() < 0.3) continue; // still to come
       const i = store.get('influencers', p.influencerId), base = i.profiles[0], reach = Math.round(base.followers * (format === 'Reel' ? 0.35 + rand() * 0.5 : 0.08 + rand() * 0.07));
       await call(team, 'POST', `/campaigns/${c.id}/results`, { influencerId: i.id, platform: 'Instagram', format, date: iso(posted), url: '', reach, impressions: Math.round(reach * (1.2 + rand() * 0.3)), engagements: Math.round(reach * (base.engagement / 100) * (0.9 + rand() * 0.6)), clicks: Math.round(reach * 0.004 * (1 + rand())) });
     }

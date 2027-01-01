@@ -3,7 +3,7 @@
   "short_name": "Campaigns",
   "description": "Influencer campaigns from shortlist to client approval to results.",
   "id": "./app/", "start_url": "./app/", "scope": "./",
-  "display": "standalone", "background_color": "#000000", "theme_color": "#000000",
+  "display": "standalone", "background_color": "#14202e", "theme_color": "#14202e",
   "icons": [
     { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },

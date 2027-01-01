@@ -9,7 +9,7 @@ await cp(at('site'), at('dist'), { recursive: true }); await cp(at('public/fonts
 await build({ entryPoints: [at('demo/main.js')], outfile: at('dist/app/app.js'), bundle: true, format: 'esm', target: 'es2022', define: { 'globalThis.DEMO': 'true' }, charset: 'utf8' });
 await writeFile(at('dist/app/app.css'), (await text('public/app.css')).replaceAll('url(/fonts/', 'url(../fonts/'));
 const page = (portal, title, root) => `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Influencer Campaign Platform</title><meta name="theme-color" content="#000000">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Influencer Campaign Platform</title><meta name="theme-color" content="#14202e">
 <link rel="icon" href="${root}icon.svg"><link rel="apple-touch-icon" href="${root}icons/192.png"><link rel="manifest" href="${root}manifest.webmanifest"><link rel="stylesheet" href="${root}app/app.css"></head>
 <body data-portal="${portal}" data-root="${root}"><div id="app"></div><noscript>The platform needs JavaScript.</noscript><script type="module" src="${root}app/app.js"></script></body></html>
 `;

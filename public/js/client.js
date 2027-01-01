@@ -4,7 +4,7 @@ import { html, $, api, app, actions, forms, start, render, toast, openDialog, cl
 import { CLIENT_STATUS } from './const.js';
 
 /* ---------- pieces ---------- */
-const TONES = ['#ffd8a8', '#c9d6ff', '#ffc9de', '#bfeee2', '#e5d4ff', '#fff0a3'];
+const TONES = ['#ffe3c2', '#dcd9fb', '#fbd9e5', '#d2ecea', '#e9dcf7', '#fdf1c4'];
 const tone = (name) => TONES[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % TONES.length];
 const face = (name, big) => html`<span class="face ${big ? 'big' : ''}" style="background:${tone(name)}" aria-hidden="true">${name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('')}</span>`;
 const PAST = ['completed', 'cancelled'], ASKING = ['in_review', 'changes', 'approved', 'live'];

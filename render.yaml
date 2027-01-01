@@ -1,0 +1,21 @@
+# Render Blueprint. See "Run the full version" in README.md.
+services:
+  - type: web
+    name: greenlit
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip

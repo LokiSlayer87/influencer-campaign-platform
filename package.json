@@ -1,0 +1,15 @@
+{
+  "name": "greenlit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Influencer campaign platform: team workspace and client portal",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "sample": "SAMPLE_DATA=1 DB_FILE=data/sample.db node --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "build:site": "node demo/build.js"
+  },
+  "devDependencies": { "esbuild": "0.25.0" }
+}

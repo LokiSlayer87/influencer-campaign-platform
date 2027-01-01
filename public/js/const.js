@@ -3,7 +3,7 @@ export const PLATFORMS = ['Instagram', 'YouTube', 'X', 'LinkedIn', 'Facebook'];
 export const FORMATS = ['Reel', 'Story', 'Post', 'Video', 'Short', 'Event visit'];
 export const ROLES = {
   admin: { name: 'Admin', does: 'Edits everything and manages who has access' },
-  editor: { name: 'Can edit', does: 'Edits campaigns, influencers and clients' },
+  editor: { name: 'Editor', does: 'Edits campaigns, influencers and clients' },
   viewer: { name: 'Read only', does: 'Sees everything internal, changes nothing' },
   client: { name: 'Client', does: 'Client portal only, for their own brand' },
 };

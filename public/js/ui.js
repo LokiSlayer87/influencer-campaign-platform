@@ -47,8 +47,8 @@ export const actions = {}, forms = {}, inputs = {};
 let toastTimer;
 export function toast(message, bad = false) {
   let t = $('#toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
-  t.textContent = message; t.className = bad ? 'bad' : ''; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.textContent = ''; }, bad ? 7000 : 3500);
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.popover = 'manual'; document.body.append(t); }
+  t.textContent = message; t.className = bad ? 'bad' : ''; if (t.hidePopover) { t.hidePopover(); t.showPopover(); } /* above any open window */ clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.textContent = ''; t.hidePopover?.(); }, bad ? 7000 : 3500);
 }
 export function openDialog(title, view, wide = false) {
   let d = $('#dialog');
@@ -61,9 +61,9 @@ export function openDialog(title, view, wide = false) {
 export const closeDialog = () => $('#dialog')?.close();
 actions.close = closeDialog;
 let onYes;
-export function confirmThen(title, message, yes, run) {
+export function confirmThen(title, message, yes, run, { cls = 'danger', no = 'Keep as is' } = {}) {
   onYes = run;
-  openDialog(title, html`<p>${message}</p><p class="err" role="alert"></p><div class="acts"><button class="danger" data-act="yes">${yes}</button><button data-act="close">Keep as is</button></div>`);
+  openDialog(title, html`<p>${message}</p><p class="err" role="alert"></p><div class="acts"><button class="${cls}" data-act="yes">${yes}</button><button data-act="close">${no}</button></div>`);
 }
 actions.yes = async () => { await onYes(); closeDialog(); };
 export const tag = (status, names) => html`<span class="tag ${status}">${names[status]}</span>`;
@@ -90,8 +90,9 @@ export async function render() {
   }
 }
 actions.retry = render;
-const roleName = () => (app.user.role === 'client' ? app.config.label : ROLES[app.user.role].name);
-export const account = () => html`<div class="who"><span><b>${app.user.name}</b><br>${roleName()}</span><div><button data-act="password">Password</button><button data-act="logout">Sign out</button></div></div>`;
+/** "CEO (Admin)", or just the access level when no job title is set. */
+export const roleOf = (u) => (u.title ? `${u.title} (${ROLES[u.role].name})` : ROLES[u.role].name);
+export const account = () => html`<div class="who"><span><b>${app.user.name}</b><br>${roleOf(app.user)}</span><div><button data-act="password">Password</button><button data-act="logout">Sign out</button></div></div>`;
 
 const passwordForm = (first) => html`<form data-form="password" class="dlg" style="padding:0"><p>${first ? 'You signed in with a one-time password. Set your own to continue.' : 'This signs you out everywhere else.'}</p>
   <label>Current password<input id="pw-now" name="current" type="password" autocomplete="current-password" required></label><label>New password <small>10 characters or more</small><input id="pw-new" name="next" type="password" autocomplete="new-password" minlength="10" required></label><p class="err" role="alert"></p><button class="main">Save password</button></form>`;
@@ -132,7 +133,7 @@ export function start(config) {
     document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && actions[el.dataset.act]) run(() => actions[el.dataset.act](el.dataset, el), el.tagName === 'BUTTON' ? el : null, el.closest('dialog')); });
     document.addEventListener('submit', (e) => { const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault(); run(() => forms[f.dataset.form](values(f), f), e.submitter, f); });
     for (const type of ['input', 'change']) document.addEventListener(type, (e) => { const el = e.target.closest('[data-input]'); if (el) run(() => inputs[el.dataset.input](el, type)); });
-    addEventListener('hashchange', () => { closeDialog(); scrollTo(0, 0); render(); });
+    addEventListener('hashchange', () => { closeDialog(); if (!app.config.keepScroll?.()) scrollTo(0, 0); render(); });
   }
   return boot();
 }

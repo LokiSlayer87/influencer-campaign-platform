@@ -138,18 +138,22 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
     };
   }
   const listOf = (campaignId) => where('proposals', (p) => p.campaignId === campaignId);
-  const openList = (c) => ['draft', 'changes'].includes(c.status) || fail(409, `The list is locked while the campaign is "${STATUS[c.status]}". Reopen it to make changes.`);
+  // A running campaign can still gain creators. Each one waits for the client like any other.
+  const openList = (c) => ['draft', 'changes', 'live'].includes(c.status) || fail(409, `The list is locked while the campaign is "${STATUS[c.status]}". Reopen it to make changes.`);
+  const withClient = (p) => p.status === 'proposed' && !!p.sharedAt;
+  const requestsOf = (campaignId) => where('requests', (r) => r.campaignId === campaignId).sort((a, b) => (a.at < b.at ? 1 : -1));
   const setStatus = (c, status, extra = {}) => store.put('campaigns', { ...c, status, ...extra, updatedAt: stamp() });
 
-  function campaignRow(c, proposals, clients) {
+  function campaignRow(c, proposals, clients, requests) {
     const own = proposals.filter((p) => p.campaignId === c.id && p.status !== 'rejected');
     return { id: c.id, code: c.code, name: c.name, clientId: c.clientId, client: clients.get(c.clientId)?.name ?? 'Unknown', start: c.start, end: c.end, status: c.status,
-      listed: own.length, approved: own.filter((p) => p.status === 'approved').length, sentAt: c.sentAt ?? null };
+      listed: own.length, approved: own.filter((p) => p.status === 'approved').length, sentAt: c.sentAt ?? null,
+      waiting: own.filter(withClient).length, requests: requests.filter((r) => r.campaignId === c.id && r.status === 'open').length };
   }
   const clientMap = () => new Map(store.all('clients').map((c) => [c.id, c]));
   const campaignRows = () => {
-    const proposals = store.all('proposals'), clients = clientMap();
-    return store.all('campaigns').map((c) => campaignRow(c, proposals, clients)).sort(byStartDesc);
+    const proposals = store.all('proposals'), clients = clientMap(), requests = store.all('requests');
+    return store.all('campaigns').map((c) => campaignRow(c, proposals, clients, requests)).sort(byStartDesc);
   };
   function resultsBy(rows, influencers) {
     const ids = [...new Set(rows.map((r) => r.influencerId))];
@@ -163,17 +167,18 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
       campaign: { ...c, client: store.get('clients', c.clientId)?.name ?? 'Unknown' },
       proposals: listOf(id).map((p) => { const i = people.get(p.influencerId); return { ...p, influencer: { id: i.id, name: i.name, city: i.city, niches: i.niches, profiles: i.profiles } }; }),
       results: rows.map((r) => ({ ...r, name: people.get(r.influencerId)?.name ?? 'Removed' })).sort((a, b) => (a.date < b.date ? 1 : -1)),
-      totals: sum(rows), byInfluencer: resultsBy(rows, people),
+      totals: sum(rows), byInfluencer: resultsBy(rows, people), requests: requestsOf(id),
       activity: where('activity', (a) => a.campaignId === id).sort((a, b) => (a.at < b.at ? 1 : -1)),
     };
   }
 
   /* ---------- what a client may see: built field by field, never by copying a record ---------- */
   const shared = (c, user) => c && c.clientId === user.clientId && !!c.firstSentAt;
-  function clientCard(c, results, proposals) {
+  function clientCard(c, results, proposals, people) {
     const own = proposals.filter((p) => p.campaignId === c.id && p.sharedAt);
     return { id: c.id, name: c.name, objective: c.objective, start: c.start, end: c.end, status: c.status, platforms: c.platforms,
-      waiting: c.status === 'in_review' ? own.filter((p) => p.status === 'proposed').length : 0,
+      waiting: ['in_review', 'live'].includes(c.status) ? own.filter(withClient).length : 0,
+      people: own.filter((p) => p.status !== 'rejected').map((p) => people.get(p.influencerId).name),
       influencers: own.filter((p) => p.status === 'approved').length, totals: sum(results.filter((r) => r.campaignId === c.id)) };
   }
   function clientDetail(user, id) {
@@ -181,10 +186,13 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
     if (!shared(c, user)) fail(404, 'Campaign not found.');
     const people = influencerMap(), rows = where('results', (r) => r.campaignId === id), proposals = listOf(id).filter((p) => p.sharedAt);
     return {
-      campaign: { ...clientCard(c, rows, proposals), brief: c.brief, deliverables: c.deliverables },
+      campaign: { ...clientCard(c, rows, proposals, people), brief: c.brief, deliverables: c.deliverables },
       proposals: proposals.map((p) => { const i = people.get(p.influencerId); return {
         id: p.id, name: i.name, city: i.city, niches: i.niches, profiles: i.profiles, start: p.start, end: p.end,
-        deliverables: p.deliverables, pitch: p.pitch, status: p.status, comment: p.comment, decidedAt: p.decidedAt }; }),
+        deliverables: p.deliverables, pitch: p.pitch, status: p.status, comment: p.comment, decidedAt: p.decidedAt,
+        canChange: c.status === 'in_review' && p.sharedAt === c.sentAt, totals: sum(rows.filter((r) => r.influencerId === p.influencerId)) }; }),
+      // A match the team has not sent yet stays "open" here, so nobody is revealed early.
+      requests: requestsOf(id).map((r) => { const p = proposals.find((x) => x.id === r.proposalId); return { id: r.id, who: r.who, note: r.note, reply: r.reply, at: r.at, status: p ? p.status : r.status === 'matched' ? 'open' : r.status, creator: p ? people.get(p.influencerId).name : null }; }),
       results: rows.map((r) => ({ name: people.get(r.influencerId)?.name ?? 'Removed', platform: r.platform, format: r.format, date: r.date, url: r.url, reach: r.reach, impressions: r.impressions, engagements: r.engagements, clicks: r.clicks })).sort((a, b) => (a.date < b.date ? 1 : -1)),
       byInfluencer: resultsBy(rows, people).map(({ influencerId, ...r }) => r),
       activity: where('activity', (a) => a.campaignId === id && a.client).map((a) => ({ at: a.at, message: a.message })).sort((a, b) => (a.at < b.at ? 1 : -1)),
@@ -192,12 +200,12 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
   }
 
   /* ---------- people with access ---------- */
-  const userOut = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, clientId: u.clientId ?? null, active: u.active, mustChange: !!u.mustChange, lastLogin: u.lastLogin ?? null });
+  const userOut = (u) => ({ id: u.id, name: u.name, title: u.title ?? '', email: u.email, role: u.role, clientId: u.clientId ?? null, active: u.active, mustChange: !!u.mustChange, lastLogin: u.lastLogin ?? null });
   function readUser(b, id) {
     const role = oneOf(b.role, Object.keys(ROLES), 'Access'), email = emailOf(b.email);
     if (where('users', (u) => u.email === email && u.id !== id).length) fail(409, `${email} already has an account.`);
     const clientId = role === 'client' ? need('clients', String(b.clientId ?? ''), 'Client').id : null;
-    return { name: text(b.name, 'Name', { required: true, max: 120 }), email, role, clientId, active: b.active !== false };
+    return { name: text(b.name, 'Name', { required: true, max: 120 }), title: text(b.title, 'Job title', { max: 80 }), email, role, clientId, active: b.active !== false };
   }
 
   /* ---------- routes ---------- */
@@ -275,7 +283,7 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
     if (['completed', 'cancelled'].includes(c.status)) fail(409, `This campaign is ${STATUS[c.status].toLowerCase()} and can no longer be edited.`);
     if (data.clientId !== c.clientId && c.firstSentAt) fail(409, 'The client cannot change once a list has been shared.');
     if (data.start !== c.start || data.end !== c.end) {
-      if (c.status === 'in_review') fail(409, 'The client is reviewing these dates. Reopen the list before moving them.');
+      if (listOf(id).some(withClient)) fail(409, 'The client is reviewing these dates. Wait for their decision, or take the list back first.');
       for (const p of listOf(id).filter((x) => x.status !== 'rejected')) {
         const i = store.get('influencers', p.influencerId), whole = p.start === c.start && p.end === c.end;
         const next = whole ? { start: data.start, end: data.end } : p;
@@ -289,7 +297,8 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
   });
 
   const readBooking = (b, c, i) => {
-    const r = range({ start: b.start || c.start, end: b.end || c.end });
+    const today = stamp().slice(0, 10), first = c.status === 'live' && today > c.start && today <= c.end ? today : c.start;
+    const r = range({ start: b.start || first, end: b.end || c.end });
     if (r.start < c.start || r.end > c.end) fail(400, `The booking must fall within the campaign dates, ${c.start} to ${c.end}.`);
     return { ...r, deliverables: text(b.deliverables, 'Deliverables', { max: 500 }), pitch: text(b.pitch, 'Why this creator', { max: 1000 }), fee: count(b.fee ?? i.rate, 'Fee') };
   };
@@ -298,13 +307,17 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
     const i = need('influencers', String(b.influencerId ?? ''), 'Influencer'), data = readBooking(b, c, i);
     if (listOf(id).some((p) => p.influencerId === i.id && p.status !== 'rejected')) fail(409, `${i.name} is already on this list.`);
     mustBeFree(i, data.start, data.end);
+    const asked = b.requestId ? need('requests', String(b.requestId), 'Request') : null;
+    if (asked && (asked.campaignId !== id || asked.status !== 'open')) fail(409, 'That request has already been answered.');
     const p = store.put('proposals', { id: newId(), campaignId: id, influencerId: i.id, ...data, status: 'proposed', sharedAt: null, comment: '', decidedAt: null, createdAt: stamp() });
+    if (asked) store.put('requests', { ...asked, status: 'matched', proposalId: p.id });
     log(id, u, `${i.name} added to the list`);
     return p;
   });
   on('PUT', '/proposals/:id', edit, (u, b, q, id) => {
     const p = need('proposals', id, 'Booking'), c = need('campaigns', p.campaignId, 'Campaign'); openList(c);
     if (p.status !== 'proposed') fail(409, 'The client has already decided on this creator. Remove them and add them again to change the booking.');
+    if (p.sharedAt) fail(409, 'The client is deciding on this creator. Remove them and add them again to change the booking.');
     const i = need('influencers', p.influencerId, 'Influencer'), data = readBooking(b, c, i);
     mustBeFree(i, data.start, data.end, id);
     return store.put('proposals', { ...p, ...data });
@@ -312,20 +325,24 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
   on('DELETE', '/proposals/:id', edit, (u, b, q, id) => {
     const p = need('proposals', id, 'Booking'), c = need('campaigns', p.campaignId, 'Campaign'); openList(c);
     if (p.status === 'rejected') fail(409, 'A declined creator stays on record. They no longer hold a booking.');
+    if (c.status === 'live' && p.status === 'approved') fail(409, 'This creator is approved and the campaign is running, so they stay on the list.');
     store.del('proposals', id);
+    for (const r of requestsOf(c.id)) if (r.proposalId === id) store.put('requests', { ...r, status: 'open', proposalId: null });
     log(c.id, u, `${store.get('influencers', p.influencerId).name} removed from the list`, !!p.sharedAt);
     return { ok: true };
   });
 
   on('POST', '/campaigns/:id/send', edit, (u, b, q, id) => {
     const c = need('campaigns', id, 'Campaign'); openList(c);
-    const list = listOf(id), pending = list.filter((p) => p.status === 'proposed'), ok = list.filter((p) => p.status === 'approved');
+    const list = listOf(id), pending = list.filter((p) => p.status === 'proposed' && !p.sharedAt), live = c.status === 'live', ok = list.filter((p) => p.status === 'approved');
     if (!pending.length && !ok.length) fail(400, 'Add at least one creator before sending the list.');
+    if (live && !pending.length) fail(400, 'There is no one new to send.');
     if (!pending.length) { log(id, u, 'List confirmed with the creators already approved', true); return setStatus(c, 'approved'); }
     const at = stamp();
     pending.forEach((p) => store.put('proposals', { ...p, sharedAt: at }));
     log(id, u, `${pending.length} ${pending.length === 1 ? 'creator' : 'creators'} sent for review`, true);
-    return setStatus(c, 'in_review', { sentAt: at, firstSentAt: c.firstSentAt ?? at, rounds: [...(c.rounds ?? []), { sentAt: at, decidedAt: null }] });
+    const rounds = c.rounds ?? [], waiting = rounds.some((r) => !r.decidedAt);
+    return setStatus(c, live ? 'live' : 'in_review', { sentAt: at, firstSentAt: c.firstSentAt ?? at, rounds: waiting ? rounds : [...rounds, { sentAt: at, decidedAt: null }] });
   });
   on('POST', '/campaigns/:id/reopen', edit, (u, b, q, id) => {
     const c = need('campaigns', id, 'Campaign');
@@ -337,12 +354,22 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
   const step = (name, from, to, message) => on('POST', `/campaigns/:id/${name}`, edit, (u, b, q, id) => {
     const c = need('campaigns', id, 'Campaign');
     if (!from.includes(c.status)) fail(409, `A campaign that is "${STATUS[c.status]}" cannot move to "${STATUS[to]}".`);
+    const undecided = listOf(id).filter((p) => p.status === 'proposed');
+    if (to === 'completed' && undecided.length) fail(409, `${undecided.length === 1 ? 'One creator has' : `${undecided.length} creators have`} no client decision yet. Wait for it, or remove them first.`);
+    if (['completed', 'cancelled'].includes(to)) for (const r of requestsOf(id)) if (r.status === 'open') store.put('requests', { ...r, status: 'closed' });
     log(id, u, message, !!c.firstSentAt);
     return setStatus(c, to);
   });
   step('start', ['approved'], 'live', 'Campaign went live');
   step('complete', ['live'], 'completed', 'Campaign completed');
   step('cancel', ['draft', 'in_review', 'changes', 'approved', 'live'], 'cancelled', 'Campaign cancelled, bookings released');
+
+  on('POST', '/requests/:id/decline', edit, (u, b, q, id) => {
+    const r = need('requests', id, 'Request');
+    if (r.status !== 'open') fail(409, 'That request has already been answered.');
+    log(r.campaignId, u, `Request for ${r.who} answered: not possible`, true);
+    return store.put('requests', { ...r, status: 'declined', reply: text(b.reply, 'Reply', { max: 500 }) });
+  });
 
   const readResult = (b, c) => {
     if (!['live', 'completed'].includes(c.status)) fail(409, 'Results can be added once the campaign is live.');
@@ -386,25 +413,42 @@ export function createCore(store, { now = () => new Date(), newId, hashPassword,
   });
 
   on('GET', '/client/home', clientOnly, (u) => {
-    const results = store.all('results'), proposals = store.all('proposals');
+    const results = store.all('results'), proposals = store.all('proposals'), people = influencerMap();
     const list = store.all('campaigns').filter((c) => shared(c, u)).sort(byStartDesc), ids = new Set(list.map((c) => c.id));
-    return { client: store.get('clients', u.clientId).name, campaigns: list.map((c) => clientCard(c, results, proposals)), totals: sum(results.filter((r) => ids.has(r.campaignId))) };
+    return { client: store.get('clients', u.clientId).name, campaigns: list.map((c) => clientCard(c, results, proposals, people)), totals: sum(results.filter((r) => ids.has(r.campaignId))) };
   });
   on('GET', '/client/campaigns/:id', clientOnly, (u, b, q, id) => clientDetail(u, id));
   on('POST', '/client/campaigns/:id/review', clientOnly, (u, b, q, id) => {
     const c = store.get('campaigns', id);
     if (!shared(c, u)) fail(404, 'Campaign not found.');
-    const pending = listOf(id).filter((p) => p.status === 'proposed' && p.sharedAt), sent = Array.isArray(b.decisions) ? b.decisions : [];
-    if (c.status !== 'in_review' || sent.some((d) => !pending.some((p) => p.id === d?.id))) fail(409, 'This list changed while you were reviewing it. Refresh to see the latest version.');
-    const at = stamp(); let declined = 0;
-    for (const p of pending) {
-      const d = sent.find((x) => x.id === p.id);
-      if (!d || !['approved', 'rejected'].includes(d.decision)) fail(400, 'Approve or decline every creator before sending your review.');
-      if (d.decision === 'rejected') declined++;
+    // Clients decide one creator at a time or several at once, and can change their mind until the whole list is decided.
+    const may = listOf(id).filter((p) => (['in_review', 'live'].includes(c.status) && withClient(p)) || (c.status === 'in_review' && p.sharedAt && p.sharedAt === c.sentAt));
+    const sent = Array.isArray(b.decisions) ? b.decisions : [], at = stamp(), names = { approved: [], rejected: [] };
+    if (!sent.length) fail(400, 'Approve or decline at least one creator.');
+    if (new Set(sent.map((d) => d?.id)).size !== sent.length || sent.some((d) => !may.some((p) => p.id === d?.id))) fail(409, 'This list changed while you were reviewing it. Here is the latest version.');
+    for (const d of sent) {
+      const p = may.find((x) => x.id === d.id), i = store.get('influencers', p.influencerId);
+      oneOf(d.decision, ['approved', 'rejected'], 'Decision');
+      if (p.status === 'rejected' && d.decision === 'approved' && clashes(i.id, p.start, p.end, p.id).length) fail(409, `${i.name} has since been booked elsewhere on these dates. You can request them for another campaign.`);
       store.put('proposals', { ...p, status: d.decision, comment: text(d.comment, 'Comment', { max: 1000 }), decidedAt: at, decidedBy: u.name });
+      names[d.decision].push(i.name);
     }
-    log(id, u, declined ? `Client approved ${pending.length - declined} and declined ${declined}` : `Client approved all ${pending.length}`, true);
-    setStatus(c, declined ? 'changes' : 'approved', { rounds: c.rounds.map((r) => (r.decidedAt ? r : { ...r, decidedAt: at })) });
+    log(id, u, `Client ${Object.entries(names).filter(([, n]) => n.length).map(([k, n]) => `${k === 'approved' ? 'approved' : 'declined'} ${n.join(', ')}`).join('; ')}`, true);
+    const list = listOf(id);
+    if (!list.some(withClient)) {
+      const declined = list.some((p) => p.status === 'rejected' && p.sharedAt === c.sentAt);
+      setStatus(c, c.status === 'live' ? 'live' : declined ? 'changes' : 'approved', { rounds: c.rounds.map((r) => (r.decidedAt ? r : { ...r, decidedAt: at })) });
+    }
+    return clientDetail(u, id);
+  });
+  on('POST', '/client/campaigns/:id/requests', clientOnly, (u, b, q, id) => {
+    const c = store.get('campaigns', id);
+    if (!shared(c, u)) fail(404, 'Campaign not found.');
+    if (!['in_review', 'changes', 'approved', 'live'].includes(c.status)) fail(409, `This campaign is ${STATUS[c.status].toLowerCase()}, so creators can no longer be added.`);
+    if (requestsOf(id).filter((r) => r.status === 'open').length >= 10) fail(409, 'Ten requests are already with the team. Please wait for an answer first.');
+    const who = text(b.who, 'Who you would like', { required: true, max: 120 });
+    store.put('requests', { id: newId(), campaignId: id, who, note: text(b.note, 'Note', { max: 500 }), status: 'open', reply: '', proposalId: null, at: stamp(), by: u.name });
+    log(id, u, `Client requested ${who}`, true);
     return clientDetail(u, id);
   });
 

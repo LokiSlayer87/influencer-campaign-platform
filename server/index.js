@@ -26,7 +26,7 @@ if (!store.all('users').length) {
     if (secure) { console.error('Refusing to load sample logins in production.'); process.exit(1); }
     await seed(store, { newId, hashPassword });
     console.log('\nSample data loaded. Sign in with:');
-    for (const l of SAMPLE_LOGINS) console.log(`  ${l.what.padEnd(22)} ${l.email.padEnd(28)} ${l.password}`);
+    for (const l of SAMPLE_LOGINS) console.log(`  ${`${l.title} (${l.access})`.padEnd(26)} ${l.email.padEnd(28)} ${l.password}`);
   } else {
     const email = emailOf(env.ADMIN_EMAIL || 'admin@example.com'), password = env.ADMIN_PASSWORD || newPassword(), id = newId();
     if (password.length < 10) { console.error('ADMIN_PASSWORD needs at least 10 characters.'); process.exit(1); }

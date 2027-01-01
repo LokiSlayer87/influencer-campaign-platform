@@ -7,7 +7,7 @@ import { html, $, actions, app, confirmThen, setTransport, start } from '../publ
 import { teamPortal } from '../public/js/team.js';
 import { clientPortal } from '../public/js/client.js';
 
-const KEY = 'campaign-platform-1', WHO = 'campaign-platform-user', copy = (x) => JSON.parse(JSON.stringify(x));
+const KEY = 'campaign-platform-2', WHO = 'campaign-platform-user', copy = (x) => JSON.parse(JSON.stringify(x));
 const keep = (box, key, value) => { try { value == null ? box().removeItem(key) : box().setItem(key, value); } catch { /* Private windows may refuse. Records then last until the page closes. */ } };
 const read = (box, key) => { try { return box().getItem(key); } catch { return null; } };
 const local = () => localStorage, session = () => sessionStorage;
@@ -63,17 +63,17 @@ setTransport(async (method, path, body) => {
 /* ---------- front door ---------- */
 const clientSide = document.body.dataset.portal === 'client', portal = clientSide ? clientPortal : teamPortal;
 const fill = (key) => { const l = SAMPLE_LOGINS.find((x) => x.key === key); if (l && $('#login-email')) { $('#login-email').value = l.email; $('#login-password').value = l.password; } };
-portal.door.extra = html`<div class="note" style="display:grid;gap:10px"><span>Sample accounts. Pick one to fill in its details, then sign in.</span><div class="acts">${SAMPLE_LOGINS.filter((l) => (l.role === 'client') === clientSide).map((l) => html`<button type="button" data-act="fill" data-key="${l.key}">${l.what.replace('Client: ', '')}</button>`)}</div>
+portal.door.extra = html`<div class="note" style="display:grid;gap:10px"><span>Sample accounts. Pick one to fill in its details, then sign in.</span><div style="display:grid;gap:8px">${SAMPLE_LOGINS.filter((l) => (l.role === 'client') === clientSide).map((l) => html`<button type="button" data-act="fill" data-key="${l.key}" class="sample"><b>${l.title} (${l.access})</b><small>${l.brand ?? l.name}</small></button>`)}</div>
   <small class="soft">Everything here is invented, and your changes stay in this browser. <a href="${root}">About this project</a></small><button type="button" class="plain small" style="justify-self:start;padding:0;min-height:32px" data-act="reset-data">Start again with fresh sample data</button></div>`;
 actions.fill = ({ key }) => { fill(key); $('form button.main').focus(); };
 actions['reset-data'] = () => confirmThen('Start again?', 'Everything you changed in this browser is replaced with fresh sample data.', 'Start again', async () => { keep(local, KEY, null); keep(session, WHO, null); location.reload(); });
 
-load();
+load(); keep(local, 'campaign-platform-1', null); // records from before job titles and requests
 if (!coll('users').size) { await seed(store, { newId, hashPassword }); save(); }
 const wanted = new URLSearchParams(location.search).get('as');
 if (wanted) { me = null; keep(session, WHO, null); }
 await start(portal);
 if (wanted) { fill(wanted); history.replaceState(null, '', location.pathname + location.hash); }
 // Another tab may have changed a shared record: show the latest when coming back to this one.
-addEventListener('storage', (e) => { if (e.key === KEY && app.user && !$('dialog[open]') && !$('form[data-form=review]')) actions.retry(); });
+addEventListener('storage', (e) => { if (e.key === KEY && app.user && !$('#dialog[open]')) actions.retry(); });
 navigator.serviceWorker?.register(`${root}sw.js`).catch(() => {});

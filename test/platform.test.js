@@ -30,7 +30,7 @@ before(async () => {
   store = openStore(':memory:'); await seed(store, { newId, hashPassword });
   server = createApp(store); await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}`;
   for (const l of SAMPLE_LOGINS) assert.equal((await login(l.email.split('@')[0], l.email, l.password, l.role === 'client' ? 'client' : 'team')).status, 200);
-  [brand, otherBrand] = ['Saffron Lane', 'Nilaya Stays'].map((name) => store.all('clients').find((c) => c.name === name).id);
+  [brand, otherBrand] = ['Tasty Bowl Restaurants', 'Holiday Nest Hotels'].map((name) => store.all('clients').find((c) => c.name === name).id);
 });
 after(() => { server.close(); server.closeAllConnections(); store.close(); });
 
@@ -101,8 +101,10 @@ test('a campaign runs from setup to results', async () => {
   await add(c, x); await add(c, y); await ok('editor', 'POST', `${at}/send`, {});
   assert.equal((await add(c, z)).status, 409, 'locked during review');
   const view = await ok('client', 'GET', `/api/client/campaigns/${c.id}`), review = (decisions) => call('client', 'POST', `/api/client/campaigns/${c.id}/review`, { decisions });
-  assert.equal((await review([{ id: view.proposals[0].id, decision: 'approved' }])).status, 400, 'every creator needs a decision');
-  assert.ok(store.all('proposals').filter((p) => p.campaignId === c.id).every((p) => p.status === 'proposed'), 'a partial review saves nothing');
+  assert.equal((await review([])).status, 400); assert.equal((await review([{ id: view.proposals[0].id, decision: 'maybe' }])).status, 400);
+  assert.equal((await review([{ id: view.proposals[0].id, decision: 'approved' }, { id: 'x', decision: 'approved' }])).status, 409);
+  assert.ok(store.all('proposals').filter((p) => p.campaignId === c.id).every((p) => p.status === 'proposed'), 'a refused review saves nothing');
+  await review([{ id: view.proposals.find((p) => p.name === x.name).id, decision: 'approved' }]); assert.equal(store.get('campaigns', c.id).status, 'in_review', 'one decision at a time');
   const [no, yes] = [view.proposals.find((p) => p.name === x.name), view.proposals.find((p) => p.name === y.name)];
   assert.equal((await review([{ id: no.id, decision: 'rejected', comment: 'Not a fit' }, { id: yes.id, decision: 'approved' }])).status, 200);
   assert.equal(store.get('campaigns', c.id).status, 'changes'); assert.equal((await add(await campaign(), x)).status, 200, 'declined creator is free again');
@@ -117,6 +119,39 @@ test('a campaign runs from setup to results', async () => {
   assert.equal((await call('editor', 'POST', `${at}/results`, { ...post, url: 'javascript:alert(1)' })).status, 400);
   await ok('editor', 'POST', `${at}/complete`, {}); const end = await ok('client', 'GET', `/api/client/campaigns/${c.id}`);
   assert.equal(end.campaign.status, 'completed'); assert.equal(end.campaign.totals.reach, 1000); assert.equal(end.campaign.totals.rate, 5);
+});
+
+test('a running campaign can gain creators, each with the client’s approval', async () => {
+  const c = await campaign(), at = `/api/campaigns/${c.id}`, mine = `/api/client/campaigns/${c.id}`, [a, b, d] = [await person(), await person(), await person()], see = () => ok('client', 'GET', mine), decide = (id, decision) => call('client', 'POST', `${mine}/review`, { decisions: [{ id, decision }] });
+  await add(c, a); await ok('editor', 'POST', `${at}/send`, {}); await decide((await see()).proposals[0].id, 'approved'); await ok('editor', 'POST', `${at}/start`, {});
+  assert.equal((await call('editor', 'POST', `${at}/send`, {})).status, 400, 'no one new');
+  const more = (await add(c, b)).data; assert.equal((await see()).proposals.length, 1, 'hidden until sent');
+  await ok('editor', 'POST', `${at}/send`, {}); let v = await see(); assert.equal(v.campaign.status, 'live'); assert.equal(v.campaign.waiting, 1);
+  const last = (await add(c, d)).data; assert.equal((await call('editor', 'POST', `${at}/complete`, {})).status, 409, 'undecided creators');
+  assert.equal((await call('editor', 'PUT', `/api/proposals/${more.id}`, {})).status, 409, 'the client is deciding'); assert.equal((await decide(last.id, 'approved')).status, 409, 'not sent yet');
+  assert.equal((await decide(more.id, 'rejected')).status, 200); assert.equal(store.get('campaigns', c.id).status, 'live'); assert.ok(store.get('campaigns', c.id).rounds.every((r) => r.decidedAt));
+  assert.equal((await decide(more.id, 'approved')).status, 409, 'final once the list is decided');
+  const first = store.all('proposals').find((p) => p.campaignId === c.id && p.influencerId === a.id); assert.equal((await call('editor', 'DELETE', `/api/proposals/${first.id}`)).status, 409, 'approved creators stay');
+  await ok('editor', 'DELETE', `/api/proposals/${last.id}`); await ok('editor', 'POST', `${at}/complete`, {});
+});
+test('clients can change a decision until the list is decided, unless the creator has been booked', async () => {
+  const c = await campaign(), [a, b] = [await person(), await person()], decide = (id, decision) => call('client', 'POST', `/api/client/campaigns/${c.id}/review`, { decisions: [{ id, decision }] });
+  const [p, q] = [(await add(c, a)).data, (await add(c, b)).data]; await ok('editor', 'POST', `/api/campaigns/${c.id}/send`, {});
+  for (const d of ['rejected', 'approved', 'rejected']) assert.equal((await decide(p.id, d)).status, 200);
+  await add(await campaign(), a); assert.equal((await decide(p.id, 'approved')).status, 409, 'booked elsewhere');
+  assert.equal((await decide(q.id, 'approved')).status, 200); assert.equal(store.get('campaigns', c.id).status, 'changes');
+});
+test('clients can request a creator and see only what has been sent', async () => {
+  const c = await campaign(), [a, b] = [await person(), await person()], mine = `/api/client/campaigns/${c.id}`, ask = (who) => call('client', 'POST', `${mine}/requests`, { who, note: 'Please' }), seen = async () => (await ok('client', 'GET', mine)).requests;
+  assert.equal((await ask('Someone')).status, 404, 'nothing shared yet'); await add(c, a); await ok('editor', 'POST', `/api/campaigns/${c.id}/send`, {});
+  assert.equal((await ask('')).status, 400); assert.equal((await ask('@wanted')).status, 200); assert.equal((await call('client2', 'POST', `${mine}/requests`, { who: 'x' })).status, 404); assert.equal((await call('editor', 'POST', `${mine}/requests`, { who: 'x' })).status, 403);
+  await ok('editor', 'POST', `/api/campaigns/${c.id}/reopen`, {}); const [r] = await seen(), p = (await add(c, b, { requestId: r.id })).data;
+  assert.ok(!JSON.stringify(await ok('client', 'GET', mine)).includes(b.name), 'the match is hidden until sent'); assert.equal((await seen())[0].status, 'open');
+  assert.equal((await add(c, await person(), { requestId: r.id })).status, 409, 'answered once');
+  await ok('editor', 'DELETE', `/api/proposals/${p.id}`); await add(c, b, { requestId: r.id }); await ok('editor', 'POST', `/api/campaigns/${c.id}/send`, {});
+  assert.deepEqual([(await seen())[0].status, (await seen())[0].creator], ['proposed', b.name]);
+  await ask('Second'); const next = (await seen()).find((x) => x.who === 'Second'); assert.equal((await call('viewer', 'POST', `/api/requests/${next.id}/decline`, {})).status, 403); assert.equal((await call('client', 'POST', `/api/requests/${next.id}/decline`, {})).status, 403);
+  await ok('editor', 'POST', `/api/requests/${next.id}/decline`, { reply: 'Booked until May' }); assert.equal((await seen()).find((x) => x.who === 'Second').reply, 'Booked until May');
 });
 
 test('accounts: one-time password, forced change, switch-off and last admin', async () => {
